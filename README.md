@@ -64,6 +64,13 @@ curl -H "Authorization: Bearer <你的令牌>" "http://127.0.0.1:18899/meta?code
 - **会话会过期**：javdb-cli 的登录态隔一段时间可能失效，表现为接口开始返回 502。到服务器上重新执行一次 `javdb auth login` 即可。
 - **建议使用专用账号**：为本服务单独准备一个账号、只用于查询元数据，与日常使用的账号分开，会话管理更简单。
 
+## 鸣谢
+
+本项目站在以下开源项目的基础上，特此致谢：
+
+- [javdb-cli](https://github.com/FlanChanXwO/javdb-cli)（MIT）——JavDB 官方接口的命令行客户端。本服务本质上是给它套的一层 HTTP 外壳，登录、搜索、详情、演员等核心能力都来自它。
+- [AVHelper](https://github.com/ssmengyan/MoviePilot-Plugins-AV)（GPL-3.0）——`/javtxt` 的页面解析规则（搜索卡片、番号精确匹配、详情页选择器）借鉴自该项目作者对 javtxt 的实测契约。
+
 ## 许可
 
-GPL-3.0。其中 `/javtxt` 的页面解析规则（搜索卡片、番号精确匹配、详情页选择器）借鉴自 [AVHelper](https://github.com/ssmengyan/MoviePilot-Plugins-AV)（GPL-3.0）作者对 javtxt 的实测契约，特此致谢。
+GPL-3.0，见 [LICENSE](LICENSE)。
