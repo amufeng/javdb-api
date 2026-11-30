@@ -38,7 +38,10 @@ echo "JAVDB_API_TOKEN=$(openssl rand -hex 24)" > .env
 # 2. 构建并启动
 docker compose up -d --build
 
-# 3. 登录 JavDB（只需一次，会话存进数据卷）
+# 3. 登录 JavDB（二选一，只需一次，会话存进数据卷）
+#    A. 自动登录：把账号密码也写进 .env（JAVDB_USERNAME / JAVDB_PASSWORD），
+#       容器首次启动时自动登录，之后不用再管；
+#    B. 手动登录：不写账号密码，启动后执行一次——
 docker compose exec javdb-api javdb auth login
 
 # 4. 验证
@@ -86,6 +89,7 @@ curl -H "Authorization: Bearer <你的令牌>" "http://127.0.0.1:18899/meta?code
 | `JAVDB_API_PORT` | `18899` | 监听端口 |
 | `JAVDB_API_BIND` | `127.0.0.1` | 绑定地址；Docker 镜像内为 `0.0.0.0`（由 compose 只发布到宿主机回环地址） |
 | `JAVDB_CLI` | `javdb`（PATH 查找） | javdb-cli 可执行文件路径 |
+| `JAVDB_USERNAME` / `JAVDB_PASSWORD` | 空 | 仅 Docker 方式使用：两者都设时，容器启动时自动登录 JavDB（已有有效会话则跳过） |
 
 ## 注意事项
 

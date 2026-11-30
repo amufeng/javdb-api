@@ -9,6 +9,11 @@ services:
       # Set the token in a .env file next to this compose file
       # (see .env.example), or export it before `docker compose up`.
       JAVDB_API_TOKEN: ${JAVDB_API_TOKEN:?set JAVDB_API_TOKEN first}
+      # Optional: automatic JavDB sign-in on first start. Set both in
+      # .env and the container signs in by itself; leave unset to sign
+      # in manually with `docker compose exec javdb-api javdb auth login`.
+      JAVDB_USERNAME: ${JAVDB_USERNAME:-}
+      JAVDB_PASSWORD: ${JAVDB_PASSWORD:-}
     ports:
       # Published on the host's localhost only. For remote clients,
       # put a reverse proxy with HTTPS in front (see README).

@@ -24,7 +24,8 @@ RUN set -eux; \
 RUN useradd -m -u 1000 app
 WORKDIR /app
 COPY api.py /app/api.py
-RUN chmod 644 /app/api.py
+COPY entrypoint.sh /app/entrypoint.sh
+RUN chmod 644 /app/api.py && chmod 755 /app/entrypoint.sh
 
 # Inside the container the service listens on all interfaces; the
 # compose file publishes it on the host's localhost only, and the
@@ -42,4 +43,5 @@ EXPOSE 18899
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
     CMD curl -fsS http://127.0.0.1:18899/health || exit 1
 
+ENTRYPOINT ["/app/entrypoint.sh"]
 CMD ["python3", "/app/api.py"]
