@@ -1,0 +1,69 @@
+# javdb-api
+
+一个给 [javdb-cli](https://github.com/FlanChanXwO/javdb-cli) 套的轻量 HTTP 服务：单文件、零第三方依赖（Python 标准库），把 JavDB 的元数据查询变成带令牌校验的 HTTP 接口，供其他程序（例如 MoviePilot 插件）调用。
+
+## 它解决什么问题
+
+- **登录只发生在一处**：JavDB 账号在服务器上用 `javdb auth login` 登录一次，会话保存在服务器的 `~/.javdb-cli` 里；客户端只拿令牌调接口，不接触账号密码。
+- **JavDB 是单账号单会话**：同一个账号在别处登录会把已登录的会话顶下线。把登录收拢到服务器一处，客户端就不会互相挤掉。
+- **多一层中文数据**：除 javdb-cli 的官方接口数据外，服务还从 javtxt 取中文标题与中文/日文简介（`/javtxt`），这是官方接口本身不返回的。
+
+## 接口
+
+除 `/health` 外，所有接口都要求请求头 `Authorization: Bearer <令牌>`。
+
+| 接口 | 说明 |
+|---|---|
+| `GET /health` | 存活检查，返回 `{"ok": true}`，无需令牌 |
+| `GET /meta?code=STARS-979` | 按番号查 JavDB：先搜索精确匹配，再取详情；搜索索引漏收的番号会直查详情兜底。返回 `{"found": bool, "code", "search", "detail"}` |
+| `GET /javtxt?code=SSIS-308` | 查 javtxt 的中文标题、中文简介、日文简介、演员、片商。`status` 为 `ok` / `miss`（站点确实没收录）/ `error`（抓取失败），三者严格区分 |
+| `GET /actor?name=演员名` | 按名字搜演员，返回候选列表 |
+| `GET /actor_titles?name=演员名` | 演员的热门作品列表（javdb-cli 原始 JSON 透传） |
+
+## 部署
+
+前置条件：一台能正常访问 JavDB 的服务器（部分地区直连 JavDB 会受限，自行确认网络可达）、Python 3.10+、curl、javdb-cli。
+
+```bash
+# 1. 安装 javdb-cli（见其仓库说明），并登录你自己的 JavDB 账号
+javdb auth login
+
+# 2. 放置服务文件
+sudo mkdir -p /opt/javdb-api
+sudo cp api.py /opt/javdb-api/
+
+# 3. 生成一个随机令牌（二选一：写文件，或用环境变量 JAVDB_API_TOKEN）
+openssl rand -hex 24 | sudo tee /opt/javdb-api/token.txt
+sudo chmod 600 /opt/javdb-api/token.txt
+
+# 4. 用 systemd 托管（仓库里有现成的单元文件模板）
+sudo cp javdb-api.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now javdb-api
+
+# 5. 验证
+curl http://127.0.0.1:18899/health
+curl -H "Authorization: Bearer <你的令牌>" "http://127.0.0.1:18899/meta?code=STARS-979"
+```
+
+服务只监听 `127.0.0.1`。客户端在本机时可直连；远程调用请套一层反向代理并启用 HTTPS，仓库里附了 Caddy 的示例（`Caddyfile.example`）。**不要把端口直接暴露到公网**：接口只有令牌校验、没有限流，令牌一旦泄露，他人即可凭它调用本服务。
+
+## 配置
+
+全部走环境变量，可选：
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `JAVDB_API_TOKEN` | 读同目录 `token.txt` | 接口令牌；两者都没有时服务拒绝启动 |
+| `JAVDB_API_PORT` | `18899` | 监听端口（固定绑定 127.0.0.1） |
+| `JAVDB_CLI` | `javdb`（PATH 查找） | javdb-cli 可执行文件路径 |
+
+## 注意事项
+
+- **控制查询节奏**：请遵守上游服务的频率要求，批量查询时放慢节奏（建议每部间隔 20 秒以上）、不要并发请求；频率过高时，上游可能暂时限制访问。服务端的 `/javtxt` 已内置 2 秒间隔与串行锁。
+- **会话会过期**：javdb-cli 的登录态隔一段时间可能失效，表现为接口开始返回 502。到服务器上重新执行一次 `javdb auth login` 即可。
+- **建议使用专用账号**：为本服务单独准备一个账号、只用于查询元数据，与日常使用的账号分开，会话管理更简单。
+
+## 许可
+
+GPL-3.0。其中 `/javtxt` 的页面解析规则（搜索卡片、番号精确匹配、详情页选择器）借鉴自 [AVHelper](https://github.com/ssmengyan/MoviePilot-Plugins-AV)（GPL-3.0）作者对 javtxt 的实测契约，特此致谢。

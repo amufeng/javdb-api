@@ -1,0 +1,10 @@
+# Expose javdb-api through Caddy with HTTPS (automatic certificates).
+# Replace the hostname with your own domain, then merge this block
+# into your Caddyfile and reload Caddy.
+#
+# The service itself only listens on 127.0.0.1:18899 and checks the
+# Bearer token; the proxy adds TLS and (optionally) rate limiting.
+
+jdb.example.com {
+	reverse_proxy 127.0.0.1:18899
+}
