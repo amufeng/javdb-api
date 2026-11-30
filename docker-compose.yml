@@ -9,11 +9,10 @@ services:
       # 接口令牌：在同目录 .env 里写 JAVDB_API_TOKEN（生成：
       # openssl rand -hex 24），或启动前 export 到环境里。
       JAVDB_API_TOKEN: ${JAVDB_API_TOKEN:?set JAVDB_API_TOKEN first}
-      # 自动登录（可选）：把账号密码也写进 .env，容器首次启动时
-      # 自动登录 JavDB，已有有效会话则跳过；不写则启动后手动
-      # 执行一次 docker compose exec javdb-api javdb auth login。
-      JAVDB_USERNAME: ${JAVDB_USERNAME:-}
-      JAVDB_PASSWORD: ${JAVDB_PASSWORD:-}
+      # 自动登录：账号密码写进 .env，容器启动时自动登录 JavDB
+      # （已有有效会话则跳过）。这是唯一的登录方式，必须填。
+      JAVDB_USERNAME: ${JAVDB_USERNAME:?set JAVDB_USERNAME in .env}
+      JAVDB_PASSWORD: ${JAVDB_PASSWORD:?set JAVDB_PASSWORD in .env}
       # 出站代理（可选）：所在网络直连外部站点（javtxt、JavDB）
       # 不通时取消注释并填写，容器内的 javdb-cli 与 javtxt
       # 抓取都会经这个代理出站。
