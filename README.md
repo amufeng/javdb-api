@@ -51,6 +51,32 @@ curl -H "Authorization: Bearer <你的令牌>" "http://127.0.0.1:18899/meta?code
 
 compose 默认只把端口发布到宿主机的 `127.0.0.1`，远程调用请再套一层反向代理加 HTTPS（见下方说明）。
 
+**调用方也在容器里时**（例如 MoviePilot 容器要调本服务）：给本服务再加一张与调用方共享的 Docker 网络，即可按容器名直连，不必绕宿主机端口或域名：
+
+```yaml
+services:
+  javdb-api:
+    networks:
+      - default
+      - caller          # 调用方容器所在的网络
+networks:
+  caller:
+    external: true
+    name: <调用方的网络名>   # docker network ls 查看
+```
+
+调用方把服务地址填 `http://javdb-api:18899` 即可。注意：这类内部地址要**直连、不要走代理**——代理不认识容器名，会连不上。
+
+**出站需要代理时**：如果所在网络直连外部站点（javtxt、JavDB）不通，在 compose 的 `environment` 里给容器设置 `HTTP_PROXY` / `HTTPS_PROXY`（含小写形式），容器内的 javdb-cli 与 javtxt 抓取都会经这个代理出站：
+
+```yaml
+    environment:
+      HTTP_PROXY: http://<代理地址>:<端口>
+      HTTPS_PROXY: http://<代理地址>:<端口>
+      http_proxy: http://<代理地址>:<端口>
+      https_proxy: http://<代理地址>:<端口>
+```
+
 ### 方式二：直接运行
 
 需要 Python 3.10+、curl、javdb-cli。

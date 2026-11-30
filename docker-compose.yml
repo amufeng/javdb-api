@@ -14,6 +14,13 @@ services:
       # in manually with `docker compose exec javdb-api javdb auth login`.
       JAVDB_USERNAME: ${JAVDB_USERNAME:-}
       JAVDB_PASSWORD: ${JAVDB_PASSWORD:-}
+      # Optional outbound proxy, if your network cannot reach the
+      # upstream sites directly (used by javdb-cli and the javtxt
+      # fetches inside the container):
+      # HTTP_PROXY: http://proxy-host:7897
+      # HTTPS_PROXY: http://proxy-host:7897
+      # http_proxy: http://proxy-host:7897
+      # https_proxy: http://proxy-host:7897
     ports:
       # Published on the host's localhost only. For remote clients,
       # put a reverse proxy with HTTPS in front (see README).
