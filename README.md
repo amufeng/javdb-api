@@ -26,55 +26,73 @@
 
 ### 方式一：Docker（推荐）
 
-镜像构建时会自动下载并校验 javdb-cli（版本在 Dockerfile 里可调），登录态保存在数据卷里，重启不丢。
+镜像构建时会自动下载并校验 javdb-cli（版本在 Dockerfile 里可调）。完整的 docker-compose.yml 如下，说明都写在注释里——仓库里就是这份文件，`git clone` 后按注释改 `.env` 即可；也可以把这份内容存成 docker-compose.yml，配合仓库的 Dockerfile 直接使用。
+
+```yaml
+services:
+  javdb-api:
+    build: .
+    # 也可以改用预构建镜像（用镜像时删掉上面的 build 行）：
+    # image: ghcr.io/amufeng/javdb-api:latest
+    container_name: javdb-api
+    restart: unless-stopped
+    environment:
+      # 接口令牌：在同目录 .env 里写 JAVDB_API_TOKEN（生成：
+      # openssl rand -hex 24），或启动前 export 到环境里。
+      JAVDB_API_TOKEN: ${JAVDB_API_TOKEN:?set JAVDB_API_TOKEN first}
+      # 自动登录（可选）：把账号密码也写进 .env，容器首次启动时
+      # 自动登录 JavDB，已有有效会话则跳过；不写则启动后手动
+      # 执行一次 docker compose exec javdb-api javdb auth login。
+      JAVDB_USERNAME: ${JAVDB_USERNAME:-}
+      JAVDB_PASSWORD: ${JAVDB_PASSWORD:-}
+      # 出站代理（可选）：所在网络直连外部站点（javtxt、JavDB）
+      # 不通时取消注释并填写，容器内的 javdb-cli 与 javtxt
+      # 抓取都会经这个代理出站。
+      # HTTP_PROXY: http://proxy-host:7897
+      # HTTPS_PROXY: http://proxy-host:7897
+      # http_proxy: http://proxy-host:7897
+      # https_proxy: http://proxy-host:7897
+    ports:
+      # 只发布到宿主机回环地址，不要直接暴露公网；远程调用
+      # 请套一层反向代理加 HTTPS（见 Caddyfile.example）。
+      - "127.0.0.1:18899:18899"
+    volumes:
+      # JavDB 登录会话保存在这个卷里，容器重建不丢失。
+      - javdb-cli-data:/home/app/.javdb-cli
+    # 调用方也在容器里时（例如 MoviePilot 容器直连本服务）：
+    # 取消下面两处注释，给本服务加一张与调用方共享的网络，
+    # 调用方即可按容器名 http://javdb-api:18899 直连，不必绕
+    # 宿主机端口或域名。注意内部地址要直连、不要走代理——
+    # 代理不认识容器名，会连不上。
+    # networks:
+    #   - default
+    #   - caller
+
+volumes:
+  javdb-cli-data:
+
+# networks:
+#   caller:
+#     external: true
+#     name: <调用方的网络名>   # docker network ls 查看
+```
 
 ```bash
 git clone https://github.com/amufeng/javdb-api.git
 cd javdb-api
 
-# 1. 设置接口令牌
+# 1. 设置接口令牌（如需自动登录，再把 JAVDB_USERNAME / JAVDB_PASSWORD 一并写进 .env）
 echo "JAVDB_API_TOKEN=$(openssl rand -hex 24)" > .env
 
 # 2. 构建并启动
 docker compose up -d --build
 
-# 3. 登录 JavDB（二选一，只需一次，会话存进数据卷）
-#    A. 自动登录：把账号密码也写进 .env（JAVDB_USERNAME / JAVDB_PASSWORD），
-#       容器首次启动时自动登录，之后不用再管；
-#    B. 手动登录：不写账号密码，启动后执行一次——
+# 3. 没配自动登录时，手动登录一次（会话存进数据卷，之后不用再管）
 docker compose exec javdb-api javdb auth login
 
 # 4. 验证
 curl http://127.0.0.1:18899/health
 curl -H "Authorization: Bearer <你的令牌>" "http://127.0.0.1:18899/meta?code=STARS-979"
-```
-
-compose 默认只把端口发布到宿主机的 `127.0.0.1`，远程调用请再套一层反向代理加 HTTPS（见下方说明）。
-
-**调用方也在容器里时**（例如 MoviePilot 容器要调本服务）：给本服务再加一张与调用方共享的 Docker 网络，即可按容器名直连，不必绕宿主机端口或域名：
-
-```yaml
-services:
-  javdb-api:
-    networks:
-      - default
-      - caller          # 调用方容器所在的网络
-networks:
-  caller:
-    external: true
-    name: <调用方的网络名>   # docker network ls 查看
-```
-
-调用方把服务地址填 `http://javdb-api:18899` 即可。注意：这类内部地址要**直连、不要走代理**——代理不认识容器名，会连不上。
-
-**出站需要代理时**：如果所在网络直连外部站点（javtxt、JavDB）不通，在 compose 的 `environment` 里给容器设置 `HTTP_PROXY` / `HTTPS_PROXY`（含小写形式），容器内的 javdb-cli 与 javtxt 抓取都会经这个代理出站：
-
-```yaml
-    environment:
-      HTTP_PROXY: http://<代理地址>:<端口>
-      HTTPS_PROXY: http://<代理地址>:<端口>
-      http_proxy: http://<代理地址>:<端口>
-      https_proxy: http://<代理地址>:<端口>
 ```
 
 ### 方式二：直接运行
