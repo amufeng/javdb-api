@@ -22,7 +22,35 @@
 
 ## 部署
 
-前置条件：一台能正常访问 JavDB 的服务器（部分地区直连 JavDB 会受限，自行确认网络可达）、Python 3.10+、curl、javdb-cli。
+前置条件：一台能正常访问 JavDB 的服务器或 NAS（部分地区直连 JavDB 会受限，自行确认网络可达）。
+
+### 方式一：Docker（推荐）
+
+镜像构建时会自动下载并校验 javdb-cli（版本在 Dockerfile 里可调），登录态保存在数据卷里，重启不丢。
+
+```bash
+git clone https://github.com/amufeng/javdb-api.git
+cd javdb-api
+
+# 1. 设置接口令牌
+echo "JAVDB_API_TOKEN=$(openssl rand -hex 24)" > .env
+
+# 2. 构建并启动
+docker compose up -d --build
+
+# 3. 登录 JavDB（只需一次，会话存进数据卷）
+docker compose exec javdb-api javdb auth login
+
+# 4. 验证
+curl http://127.0.0.1:18899/health
+curl -H "Authorization: Bearer <你的令牌>" "http://127.0.0.1:18899/meta?code=STARS-979"
+```
+
+compose 默认只把端口发布到宿主机的 `127.0.0.1`，远程调用请再套一层反向代理加 HTTPS（见下方说明）。
+
+### 方式二：直接运行
+
+需要 Python 3.10+、curl、javdb-cli。
 
 ```bash
 # 1. 安装 javdb-cli（见其仓库说明），并登录你自己的 JavDB 账号
@@ -55,7 +83,8 @@ curl -H "Authorization: Bearer <你的令牌>" "http://127.0.0.1:18899/meta?code
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `JAVDB_API_TOKEN` | 读同目录 `token.txt` | 接口令牌；两者都没有时服务拒绝启动 |
-| `JAVDB_API_PORT` | `18899` | 监听端口（固定绑定 127.0.0.1） |
+| `JAVDB_API_PORT` | `18899` | 监听端口 |
+| `JAVDB_API_BIND` | `127.0.0.1` | 绑定地址；Docker 镜像内为 `0.0.0.0`（由 compose 只发布到宿主机回环地址） |
 | `JAVDB_CLI` | `javdb`（PATH 查找） | javdb-cli 可执行文件路径 |
 
 ## 注意事项

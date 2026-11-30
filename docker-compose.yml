@@ -1,0 +1,21 @@
+services:
+  javdb-api:
+    build: .
+    # Or pull a prebuilt image instead of building:
+    # image: ghcr.io/amufeng/javdb-api:latest
+    container_name: javdb-api
+    restart: unless-stopped
+    environment:
+      # Set the token in a .env file next to this compose file
+      # (see .env.example), or export it before `docker compose up`.
+      JAVDB_API_TOKEN: ${JAVDB_API_TOKEN:?set JAVDB_API_TOKEN first}
+    ports:
+      # Published on the host's localhost only. For remote clients,
+      # put a reverse proxy with HTTPS in front (see README).
+      - "127.0.0.1:18899:18899"
+    volumes:
+      # Persists the javdb-cli login session across restarts.
+      - javdb-cli-data:/home/app/.javdb-cli
+
+volumes:
+  javdb-cli-data:

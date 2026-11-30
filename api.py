@@ -20,9 +20,12 @@ Auth: Authorization: Bearer <token> (all endpoints except /health).
 Configuration (environment variables, all optional):
   JAVDB_API_TOKEN   Bearer token. If unset, read from token.txt next
                     to this file. The service refuses to start without one.
-  JAVDB_API_PORT    Listen port on 127.0.0.1 (default 18899). The
-                    service binds localhost only; expose it through a
-                    reverse proxy (see README) if clients are remote.
+  JAVDB_API_PORT    Listen port (default 18899).
+  JAVDB_API_BIND    Bind address (default 127.0.0.1). Keep the
+                    localhost default and expose the service through
+                    a reverse proxy (see README) if clients are
+                    remote; the Docker image sets 0.0.0.0 inside the
+                    container and lets the host publish safely.
   JAVDB_CLI         Path to the javdb-cli binary (default: "javdb"
                     from PATH).
 
@@ -48,6 +51,7 @@ from urllib.parse import urlparse, parse_qs, urlencode
 HERE = os.path.dirname(os.path.abspath(__file__))
 JAVDB = os.environ.get("JAVDB_CLI", "javdb")
 PORT = int(os.environ.get("JAVDB_API_PORT", "18899"))
+BIND = os.environ.get("JAVDB_API_BIND", "127.0.0.1")
 
 
 def load_token():
@@ -403,4 +407,4 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    ThreadingHTTPServer((BIND, PORT), Handler).serve_forever()
